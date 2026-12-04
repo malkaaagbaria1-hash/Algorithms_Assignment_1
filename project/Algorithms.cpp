@@ -171,7 +171,7 @@ vector<vector<Course>> allocateClassrooms(const vector<Course>& courses)
 // 2. Exhaustive helpers: Brute-force checks on small inputs (<= 5 courses) for tests.
 // ============================================================================
 
-// 1 
+//  1  // 
 vector<Course> selectCoursesDP(const vector<Course>& sortedCourses){
     size_t n = sortedCourses.size();
     vector<Course> result;
@@ -225,7 +225,7 @@ vector<Course> selectCoursesDP(const vector<Course>& sortedCourses){
     return result;
 }
 
-// 2 
+//  2  // 
 namespace {
 
 bool isValidSubset(const vector<Course>& subset)
