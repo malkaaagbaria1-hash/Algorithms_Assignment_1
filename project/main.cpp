@@ -55,6 +55,7 @@ int main()
     vector<vector<Course>> classrooms =
         allocateClassrooms(courses);
 
+    // ENROLLMENTS: Shoutout to my teammate for doing my main.cpp part for me :)
     vector<Course> selectedDP =
         selectCoursesDP(sortedCourses);
 
