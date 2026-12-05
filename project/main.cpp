@@ -1,81 +1,67 @@
 #include "Algorithms.h"
 #include <iostream>
 
-using namespace std;
-
-// Print the original fields of a course.
-static void printCoures(const Course& course) 
-{
-     cout << course.id << " "
-          << course.start << " "
-          << course.finish << " "
-          << course.enrollments << "\n";
+void printCourse(const Course& course) {
+    std::cout << course.id << ' '
+              << course.start << ' '
+              << course.finish << ' '
+              << course.enrollments << '\n';
 }
 
-// Print the selected courses and their total enrollments.
-static void printSelection(const vector<Course>& selected)
-{
-    long long totalEnnrollments = 0;
+void printSelection(
+    const std::string& heading,
+    const std::vector<Course>& selected) {
+    long long total = 0;
 
-    for (const Course& course : selected)
-    {
-        totalEnnrollments += course.enrollments;
+    for (std::size_t i = 0; i < selected.size(); ++i) {
+        total += selected[i].enrollments;
     }
 
-    cout << selected.size() << " "
-         << totalEnnrollments << "\n";
+    std::cout << heading << '\n';
+    std::cout << selected.size() << ' ' << total << '\n';
 
-    for (const Course& course : selected)
-    {
-        printCoures(course);
+    for (std::size_t i = 0; i < selected.size(); ++i) {
+        printCourse(selected[i]);
     }
 }
 
-int main()
-{
-    int n;
-    cin >> n;
+int main() {
+    std::size_t n;
+    std::cin >> n;
 
-    vector<Course> courses(n);
+    std::vector<Course> courses(n);
 
-    for (int i = 0; i < n; i++)
-    {
-        cin >> courses[i].id
-            >> courses[i].start
-            >> courses[i].finish
-            >> courses[i].enrollments;
+    for (std::size_t i = 0; i < n; ++i) {
+        std::cin >> courses[i].id
+                 >> courses[i].start
+                 >> courses[i].finish
+                 >> courses[i].enrollments;
     }
-    
-    vector<Course> sortedCourses = courses;
-    mergeSort(sortedCourses);
 
-    vector<Course> selectedCount =
-        selectCourses(sortedCourses);
+    std::vector<Course> sorted = courses;
+    mergeSort(sorted);
 
-    vector<vector<Course>> classrooms =
+    std::vector<Course> count = selectCourses(sorted);
+
+    std::vector<std::vector<Course>> rooms =
         allocateClassrooms(courses);
 
-    // ENROLLMENTS: Shoutout to my teammate for doing my main.cpp part for me :)
-    vector<Course> selectedDP =
-        selectCoursesDP(sortedCourses);
+    std::vector<Course> enrollments =
+        selectCoursesDP(sorted);
 
-    cout << "COUNT\n";
-    printSelection(selectedCount);
+    printSelection("COUNT", count);
 
-    cout << "ROOMS\n";
-    cout << classrooms.size() << "\n";
+    std::cout << "ROOMS\n";
+    std::cout << rooms.size() << '\n';
 
-    for (size_t i = 0; i < classrooms.size(); i++)
-    {
-        for (const Course& course : classrooms[i])
-        {
-            cout << i + 1 << " ";
-            printCoures(course);
+    for (std::size_t room = 0; room < rooms.size(); ++room) {
+        for (std::size_t i = 0; i < rooms[room].size(); ++i) {
+            std::cout << room + 1 << ' ';
+            printCourse(rooms[room][i]);
         }
     }
-    
-    cout << "ENROLLMENTS\n";
-    printSelection(selectedDP);
+
+    printSelection("ENROLLMENTS", enrollments);
 
     return 0;
 }
