@@ -1,340 +1,322 @@
 #include "Algorithms.h"
 
-using namespace std;
-
-// Compare courses according to the required sorting order.
-static bool comesBefore(const Course& a, const Course& b,
-                        bool byFinish)
-{
-    if (byFinish)
-    {
-        if (a.finish != b.finish)
-            return a.finish < b.finish;
-        
-        if (a.start != b.start)
-            return a.start < b.start;
-    }
-    else
-    {
-        if (a.start != b.start)
-            return a.start < b.start;
-
-        if (a.finish != b.finish)
-            return a.finish < b.finish;       
+// byStart selects the ordering needed required for classrom allocations
+bool courseBefore(const Course& a, const Course& b, bool byStart) {
+    if (byStart) {
+        if (a.start != b.start) return a.start < b.start;
+        if (a.finish != b.finish) return a.finish < b.finish;
+    } else {
+        if (a.finish != b.finish) return a.finish < b.finish;
+        if (a.start != b.start) return a.start < b.start;
     }
 
     return a.id < b.id;
-    
 }
 
+// sort the half open range left right
+void mergeSortRange(std::vector<Course>& courses,
+                    std::vector<Course>& temporary,
+                    std::size_t left,
+                    std::size_t right,
+                    bool byStart) {
+    if (right - left <= 1) return;
 
-// Merge two sorted parts into one sorted part .
-static void merge(vector<Course>& courses, int left,
-                  int mid, int right, bool byFinish)
-{
-  vector<Course> temp;
-  
-  int i = left;
-  int j = mid + 1;
+    std::size_t middle = left + (right - left) / 2;
 
-  while (i <= mid && j <= right)
-  {
-    if (comesBefore(courses[j], courses[i], byFinish))
-    {
-        temp.push_back(courses[j]);
-        j++;
+    mergeSortRange(courses, temporary, left, middle, byStart);
+    mergeSortRange(courses, temporary, middle, right, byStart);
+
+    std::size_t i = left;
+    std::size_t j = middle;
+    std::size_t k = left;
+
+    while (i < middle && j < right) {
+        if (courseBefore(courses[j], courses[i], byStart)) {
+            temporary[k] = courses[j];
+            ++j;
+        } else {
+            temporary[k] = courses[i];
+            ++i;
+        }
+
+        ++k;
     }
-    else
-    {
-        temp.push_back(courses[i]);
-        i++;
+
+    while (i < middle) {
+        temporary[k] = courses[i];
+        ++i;
+        ++k;
     }
-  }
 
-  while (i <= mid)
-  {
-    temp.push_back(courses[i]);
-    i++;
-  }
+    while (j < right) {
+        temporary[k] = courses[j];
+        ++j;
+        ++k;
+    }
 
-  while (j <= right)
-  {
-    temp.push_back(courses[j]);
-    j++;
-  }
-
-  for (int k = 0; k < static_cast<int>(temp.size()); k++)
-  {
-    courses[left + k] = temp[k];
-  }
+    for (std::size_t position = left; position < right; ++position) {
+        courses[position] = temporary[position];
+    }
 }
 
-// Recursively divide and sort the courses.
-static void mergeSortRecursive(vector<Course>& courses,
-                                int left, int right,
-                                bool byFinish)
-{
-    if (left >= right)
-        return;
-    
-    int mid = left + (right - left) / 2;
+void sortCourses(std::vector<Course>& courses, bool byStart) {
+    std::vector<Course> temporary(courses.size());
 
-    mergeSortRecursive(courses, left, mid, byFinish);
-
-    mergeSortRecursive(courses, mid + 1, right, byFinish);
-
-    merge(courses, left, mid, right, byFinish);
+    mergeSortRange(
+        courses, temporary, 0, courses.size(), byStart
+    );
 }
 
-// Sort courses by finish time.
-void mergeSort(vector<Course>& courses)
-{
-    if (courses.empty())
-    return;
-
-    mergeSortRecursive(courses, 0,
-                        static_cast<int>(courses.size()) -1,
-                        true);
+void mergeSort(std::vector<Course>& courses) {
+    sortCourses(courses, false);
 }
 
-// Sort courses by start time.
-static void mergeSortByStart(vector<Course>& courses)
-{
-    if (courses.empty())
-        return;
-    
-    mergeSortRecursive(courses, 0,
-                        static_cast<int>(courses.size()) -1,
-                        false);
-}
+std::vector<Course> selectCourses(
+    const std::vector<Course>& sortedCourses) {
+    std::vector<Course> selected;
 
-// Select the maximum number of non-overLapping courses.
-vector<Course> selectCourses(const vector<Course>& sortedCourses)
-{
-    vector<Course> selected;
-
-    for (const Course& course : sortedCourses)
-    {
-        if (selected.empty() ||
-            course.start >= selected.back().finish)
-        {
-            selected.push_back(course);
+    for (std::size_t i = 0; i < sortedCourses.size(); ++i) {
+        if (selected.size() == 0 ||
+            selected[selected.size() - 1].finish <=
+                sortedCourses[i].start) {
+            selected.push_back(sortedCourses[i]);
         }
     }
-    
+
     return selected;
 }
 
-// Allocate all courses to the minimum number os classrooms.
-vector<vector<Course>> allocateClassrooms(const vector<Course>& courses)
-{
-    vector<Course> sortedCourses = courses;
-    mergeSortByStart(sortedCourses);
+std::vector<std::vector<Course>> allocateClassrooms(
+    const std::vector<Course>& courses) {
+    std::vector<Course> sorted = courses;
+    sortCourses(sorted, true);
 
-    vector<vector<Course>> classrooms;
+    std::vector<std::vector<Course>> rooms;
 
-    for (const Course& course : sortedCourses)
-    {
-        int bestRoom = -1;
+    for (std::size_t i = 0; i < sorted.size(); ++i) {
+        std::size_t bestRoom = rooms.size();
 
-        for (int i = 0; i < static_cast<int>(classrooms.size()); i++)
-        {
-            if (classrooms[i].back().finish <= course.start)
-            {
-                if (bestRoom == -1 ||
-                    classrooms[i].back().finish <
-                    classrooms[bestRoom].back().finish)
-                {
-                    bestRoom = i;
+        for (std::size_t room = 0; room < rooms.size(); ++room) {
+            int finish =
+                rooms[room][rooms[room].size() - 1].finish;
+
+            if (finish <= sorted[i].start) {
+                if (bestRoom == rooms.size() ||
+                    finish <
+                        rooms[bestRoom][rooms[bestRoom].size() - 1].finish) {
+                    bestRoom = room;
                 }
             }
         }
-        
-        if (bestRoom == -1)
-        {
-            classrooms.push_back({course});
+
+        // equal finsh and keep the smaller room number because
+        // rooms are scanned in increasing number order
+        if (bestRoom == rooms.size()) {
+            rooms.push_back(std::vector<Course>());
         }
-        else
-        {
-            classrooms[bestRoom].push_back(course);
-        }
+
+        rooms[bestRoom].push_back(sorted[i]);
     }
 
-    return classrooms;
+    return rooms;
 }
 
-// ============================================================================
-// ============================================================================
-// Dynamic Programming (ENROLLMENTS) & Exhaustive Verification Functions
-// ----------------------------------------------------------------------------
-// 1. selectCoursesDP: Finds the non-overlapping subset with maximum enrollments.
-// 2. Exhaustive helpers: Brute-force checks on small inputs (<= 5 courses) for tests.
-// ============================================================================
+std::vector<Course> selectCoursesDP(
+    const std::vector<Course>& sortedCourses) {
+    std::size_t n = sortedCourses.size();
 
-//  1  // 
-vector<Course> selectCoursesDP(const vector<Course>& sortedCourses){
-    size_t n = sortedCourses.size();
-    vector<Course> result;
-    if (n == 0) return result;
+    // store p(j) + 1 zero means no compatible predecessor
+    // this also gives the length of the compatible DP prefix
+    std::vector<std::size_t> previous(n, 0);
 
-    vector<int> p(n, -1);
-    for (size_t j = 0; j < n; ++j)
-    {
-        for (int i = static_cast<int>(j) - 1; i >= 0; --i)
-        {
-            if (sortedCourses[i].finish <= sortedCourses[j].start)
-            {
-                p[j] = i;
+    for (std::size_t j = 0; j < n; ++j) {
+        std::size_t i = j;
+
+        while (i > 0) {
+            --i;
+
+            if (sortedCourses[i].finish <= sortedCourses[j].start) {
+                previous[j] = i + 1;
                 break;
             }
         }
     }
 
-    vector<long long> dp(n, 0);
-    for (size_t j = 0; j < n; ++j)
-    {
-        long long includeVal = sortedCourses[j].enrollments + (p[j] != -1 ? dp[p[j]] : 0);
-        long long excludeVal = (j > 0) ? dp[j - 1] : 0;
+    // dp[k] is the best total using the first k courses
+    std::vector<long long> dp(n + 1, 0);
 
-        dp[j] = (includeVal > excludeVal) ? includeVal : excludeVal;
-    }
+    for (std::size_t j = 0; j < n; ++j) {
+        long long include =
+            sortedCourses[j].enrollments + dp[previous[j]];
 
-    int curr = static_cast<int>(n) - 1;
-    vector<Course> reversedSelection;
-    while (curr >= 0)
-    {
-        long long includeVal = sortedCourses[curr].enrollments + (p[curr] != -1 ? dp[p[curr]] : 0);
-        long long excludeVal = (curr > 0) ? dp[curr - 1] : 0;
+        long long exclude = dp[j];
 
-        if (includeVal > excludeVal)
-        {
-            reversedSelection.push_back(sortedCourses[curr]);
-            curr = p[curr];
-        }
-        else
-        {
-            curr = curr - 1;
+        dp[j + 1] = exclude;
+
+        if (include > exclude) {
+            dp[j + 1] = include;
         }
     }
 
-    for (auto it = reversedSelection.rbegin(); it != reversedSelection.rend(); ++it)
-    {
-        result.push_back(*it);
+    std::vector<Course> backwards;
+    std::size_t k = n;
+
+    while (k > 0) {
+        std::size_t j = k - 1;
+
+        long long include =
+            sortedCourses[j].enrollments + dp[previous[j]];
+
+        if (include > dp[k - 1]) {
+            backwards.push_back(sortedCourses[j]);
+            k = previous[j];
+        } else {
+            // Skip when its equal
+            --k;
+        }
     }
 
-    return result;
+    std::vector<Course> selected;
+
+    for (std::size_t i = backwards.size(); i > 0; --i) {
+        selected.push_back(backwards[i - 1]);
+    }
+
+    return selected;
 }
 
-//  2  // 
-namespace {
+// the exhaustive checkers do not call sorting, greedy selection,
+// or dynamic programming
+bool coursesCompatible(const Course& a, const Course& b) {
+    return a.finish <= b.start || b.finish <= a.start;
+}
 
-bool isValidSubset(const vector<Course>& subset)
-{
-    for (size_t i = 0; i < subset.size(); ++i)
-    {
-        for (size_t j = i + 1; j < subset.size(); ++j)
-        {
-            if (subset[i].start < subset[j].finish && subset[j].start < subset[i].finish)
-            {
-                return false;
+void examineSubsets(const std::vector<Course>& courses,
+                    std::size_t index,
+                    std::vector<std::size_t>& selected,
+                    std::size_t selectedCount,
+                    std::size_t& bestCount,
+                    long long& bestEnrollments) {
+    if (index == courses.size()) {
+        long long total = 0;
+
+        for (std::size_t i = 0; i < selectedCount; ++i) {
+            for (std::size_t j = i + 1; j < selectedCount; ++j) {
+                if (!coursesCompatible(
+                        courses[selected[i]],
+                        courses[selected[j]])) {
+                    return;
+                }
             }
-        }
-    }
-    return true;
-}
 
-void findMinRoomsRec(const vector<Course>& courses, size_t idx,
-                     vector<vector<Course>>& rooms, size_t& best)
-{
-    if (rooms.size() >= best) return;
-    if (idx == courses.size())
-    {
-        best = rooms.size();
+            total += courses[selected[i]].enrollments;
+        }
+
+        if (selectedCount > bestCount) {
+            bestCount = selectedCount;
+        }
+
+        if (total > bestEnrollments) {
+            bestEnrollments = total;
+        }
+
         return;
     }
 
-    const Course& c = courses[idx];
-    for (size_t r = 0; r < rooms.size(); ++r)
-    {
-        bool conflict = false;
-        for (const auto& existing : rooms[r])
-        {
-            if (c.start < existing.finish && existing.start < c.finish)
-            {
-                conflict = true;
+    // Exclude this course.
+    examineSubsets(
+        courses, index + 1, selected, selectedCount,
+        bestCount, bestEnrollments
+    );
+
+    // Include this course.
+    selected[selectedCount] = index;
+
+    examineSubsets(
+        courses, index + 1, selected, selectedCount + 1,
+        bestCount, bestEnrollments
+    );
+}
+
+std::size_t optimalCountExhaustive(
+    const std::vector<Course>& courses) {
+    std::vector<std::size_t> selected(courses.size());
+
+    std::size_t bestCount = 0;
+    long long bestEnrollments = 0;
+
+    examineSubsets(
+        courses, 0, selected, 0, bestCount, bestEnrollments
+    );
+
+    return bestCount;
+}
+
+long long optimalEnrollmentsExhaustive(
+    const std::vector<Course>& courses) {
+    std::vector<std::size_t> selected(courses.size());
+
+    std::size_t bestCount = 0;
+    long long bestEnrollments = 0;
+
+    examineSubsets(
+        courses, 0, selected, 0, bestCount, bestEnrollments
+    );
+
+    return bestEnrollments;
+}
+
+void examineRoomPartitions(
+    const std::vector<Course>& courses,
+    std::size_t index,
+    std::vector<std::size_t>& assignment,
+    std::size_t roomCount,
+    std::size_t& best) {
+    if (index == courses.size()) {
+        if (roomCount < best) {
+            best = roomCount;
+        }
+
+        return;
+    }
+
+    // try every existing room, followed by one new room
+    // this avoids repeating partitions that differ only in room names
+    for (std::size_t room = 0; room <= roomCount; ++room) {
+        bool valid = true;
+
+        for (std::size_t earlier = 0; earlier < index; ++earlier) {
+            if (assignment[earlier] == room &&
+                !coursesCompatible(
+                    courses[earlier], courses[index])) {
+                valid = false;
                 break;
             }
         }
-        if (!conflict)
-        {
-            rooms[r].push_back(c);
-            findMinRoomsRec(courses, idx + 1, rooms, best);
-            rooms[r].pop_back();
-        }
-    }
 
-    rooms.push_back({c});
-    findMinRoomsRec(courses, idx + 1, rooms, best);
-    rooms.pop_back();
-}
+        if (valid) {
+            assignment[index] = room;
 
-}
+            std::size_t nextRoomCount = roomCount;
 
-size_t optimalCountExhaustive(const vector<Course>& courses)
-{
-    size_t n = courses.size();
-    size_t maxCount = 0;
-    size_t totalSubsets = (1ULL << n);
-
-    for (size_t mask = 0; mask < totalSubsets; ++mask)
-    {
-        vector<Course> subset;
-        for (size_t i = 0; i < n; ++i)
-        {
-            if (mask & (1ULL << i))
-            {
-                subset.push_back(courses[i]);
+            if (room == roomCount) {
+                ++nextRoomCount;
             }
-        }
-        if (isValidSubset(subset) && subset.size() > maxCount)
-        {
-            maxCount = subset.size();
+
+            examineRoomPartitions(
+                courses, index + 1, assignment,
+                nextRoomCount, best
+            );
         }
     }
-    return maxCount;
 }
 
-long long optimalEnrollmentsExhaustive(const vector<Course>& courses)
-{
-    size_t n = courses.size();
-    long long maxEnrollments = 0;
-    size_t totalSubsets = (1ULL << n);
+std::size_t minClassroomsExhaustive(
+    const std::vector<Course>& courses) {
+    std::vector<std::size_t> assignment(courses.size());
+    std::size_t best = courses.size();
 
-    for (size_t mask = 0; mask < totalSubsets; ++mask)
-    {
-        vector<Course> subset;
-        long long currentSum = 0;
-        for (size_t i = 0; i < n; ++i)
-        {
-            if (mask & (1ULL << i))
-            {
-                subset.push_back(courses[i]);
-                currentSum += courses[i].enrollments;
-            }
-        }
-        if (isValidSubset(subset) && currentSum > maxEnrollments)
-        {
-            maxEnrollments = currentSum;
-        }
-    }
-    return maxEnrollments;
-}
+    examineRoomPartitions(courses, 0, assignment, 0, best);
 
-size_t minClassroomsExhaustive(const vector<Course>& courses)
-{
-    if (courses.empty()) return 0;
-    size_t best = courses.size();
-    vector<vector<Course>> rooms;
-    findMinRoomsRec(courses, 0, rooms, best);
     return best;
 }
